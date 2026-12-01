@@ -26,15 +26,19 @@ written to be followed top to bottom and assumes no prior knowledge of the analy
 > The script runs its view pass unconditionally (`setup_bigquery.sh:146-155`) with no flag
 > to skip it, and it is under `set -euo pipefail`. The loop is `for view_file in
 > "${SCHEMA_DIR}"/*_v.sql`, i.e. **alphabetical**, so the pipeline aborts at
-> `credible_sets_v` and the **eleven view files that sort after it are silently never
-> applied**:
+> `credible_sets_v` and **every view file that sorts after it is silently never
+> applied** — 23 of them today; `ls schemas/*_v.sql` is the live list:
 >
-> `datasets_v`, `exome_variant_results_v`, `gene_annotations_v`, `gene_burden_results_v`,
-> `hla_associations_v`, `mpra_v`, `open_chromatin_v`, `peak_to_gene_v`, `phenotypes_v`,
-> `variant_annotation_v`, `variant_effect_v`.
+> `datasets_v`, `decode_pqtl_signals_v`, `dosage_sensitivity_v`,
+> `exome_gene_bayes_results_v`, `exome_gene_counts_v`, `exome_variant_counts_v`,
+> `exome_variant_results_v`, `gene_annotations_v`, `gene_burden_results_v`,
+> `gnomad_missense_constraint_regions_v`, `gnomad_mpc_v`, `gnomad_variant_annotation_v`,
+> `hla_associations_v`, `missense_residue_v`, `mpra_v`, `open_chromatin_v`,
+> `peak_to_gene_v`, `phenotypes_v`, `rcnv_gene_associations_v`, `rcnv_segments_v`,
+> `rcnv_window_associations_v`, `variant_annotation_v`, `variant_effect_v`.
 >
 > They are not dropped — they keep whatever body they already had — so this is a *silent
-> partial apply*, not an outage. If someone edited one of those eleven view files and ran
+> partial apply*, not an outage. If someone edited one of those view files and ran
 > the script, they will believe their edit is deployed when it is not.
 >
 > **No data is lost.** A failed `CREATE OR REPLACE VIEW` leaves the old view intact, and
@@ -46,8 +50,8 @@ written to be followed top to bottom and assumes no prior knowledge of the analy
 > - **do not run `./scripts/setup_bigquery.sh`, with or without flags**;
 > - if you need a table or view created in this window, run that one `schemas/*.sql` by
 >   hand with the same `sed`-and-`bq query` incantation the script uses;
-> - README, `../genetics-results-suite/docs/project-spec.md:761` and
->   `scripts/load_genebass_gene.sh:34` all still instruct people to run the script. Warn
+> - README, `../genetics-results-suite/docs/project-spec.md` and the header of
+>   `scripts/load_genebass_gene.sh` all still instruct people to run the script. Warn
 >   anyone who might follow those instructions during the window.
 >
 > After §4.6 the committed view SQL and the deployed table agree again and the script is
@@ -123,11 +127,9 @@ Accepted, already-approved costs:
 > Because `schemas/credible_sets_v.sql` is committed *ahead* of the table it describes, the
 > script's view pass (`setup_bigquery.sh:146-155`, unconditional, no skip flag, under `set
 > -euo pipefail`) aborts on `credible_sets_v` with
-> `Column variant in SELECT * EXCEPT list does not exist`, and the eleven alphabetically
-> later views — `datasets_v`, `exome_variant_results_v`, `gene_annotations_v`,
-> `gene_burden_results_v`, `hla_associations_v`, `mpra_v`, `open_chromatin_v`,
-> `peak_to_gene_v`, `phenotypes_v`, `variant_annotation_v`, `variant_effect_v` — are never
-> applied. Nothing is destroyed; the failure is a silent partial apply.
+> `Column variant in SELECT * EXCEPT list does not exist`, and every alphabetically later
+> view (the list in §0) is never applied. Nothing is destroyed; the failure is a silent
+> partial apply.
 >
 > **Do not run `setup_bigquery.sh` at all between this change landing in the tree and §4.6
 > completing.** Apply individual `schemas/*.sql` by hand if you need to. See §0.
