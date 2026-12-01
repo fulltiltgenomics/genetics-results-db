@@ -1,6 +1,6 @@
 #!/bin/bash
 # Load predicted variant-effect data from GCS into BigQuery (Product B).
-# The canonical/tabix TSVs already carry the 18-column layout including the
+# The canonical/tabix TSVs already carry the table's columns including the
 # `dataset` column, so no --const-column injection is needed. The numeric
 # `chrom` string is converted to INT64 `chr` by load_data.py (CHR_STRING_TABLES).
 
@@ -17,8 +17,12 @@ GCS_PREFIX="$(resolve_gcs_prefix unset-or-empty "")"
 ts "Loading variant-effect data into ${PROJECT_ID}.${DATASET_ID}"
 
 # Each entry: "<dataset-id>|<resource>". The GCS layout is per-resource/per-dataset:
-# gs://<bucket>/<prefix>variant_effect/<resource>/<dataset-id>.tsv.gz
+# gs://<bucket>/<prefix>variant_effect/<resource>/<layout>/<dataset-id>.tsv.gz
+# <layout> names the column layout the munge wrote (genetics-results-munge
+# peak_utils.LAYOUT): v2 added cell_type_name and cell_type_context. The files
+# are read by column position, so this script and the schema move with it.
 # Both marderstein datasets (chrombpnet, flare) resolve to resource marderstein.
+LAYOUT="v2"
 VARIANT_EFFECT_FILES=(
   "marderstein_chrombpnet|marderstein"
   "marderstein_flare|marderstein"
@@ -30,7 +34,7 @@ first_variant_effect=true
 for entry in "${VARIANT_EFFECT_FILES[@]}"; do
   dataset_id="${entry%%|*}"
   resource="${entry#*|}"
-  gcs_uri="gs://${GCS_BUCKET}/${GCS_PREFIX}variant_effect/${resource}/${dataset_id}.tsv.gz"
+  gcs_uri="gs://${GCS_BUCKET}/${GCS_PREFIX}variant_effect/${resource}/${LAYOUT}/${dataset_id}.tsv.gz"
   if ! gsutil -q stat "${gcs_uri}" 2>/dev/null; then
     ts "ERROR: ${gcs_uri} not found"
     exit 1

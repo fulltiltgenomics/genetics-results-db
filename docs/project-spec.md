@@ -236,7 +236,7 @@ Variant-level association results from exome sequencing studies (GeneBASS, IBD e
 
 Gene-level burden test results from exome sequencing studies (GeneBASS, BipEx2, IBD exome, SCHEMA1, SCHEMA2, BRaVa). **Unfiltered** — every gene x annotation x trait combination is here, so a query can ask for one gene in one trait regardless of significance. GeneBASS alone is ~343M rows, loaded from the ~4.5k per-trait files in `exome_results/genebass/gene_burden_per_trait/`; BRaVa likewise comes from per-trait files in `exome_results/brava/gene_burden_per_trait/`, one per phenocode with the ancestry stratum in the name (`AFib|EUR`); the other datasets come from their full `.munged.tsv.gz`. Clustering on `dataset, gene, trait` keeps single-gene lookups cheap despite the size.
 
-The tabix API is filtered differently: `/gene_based/{gene}` reads a combined mlog10p_burden > 4 file for GeneBASS (returning every trait of one gene unfiltered would be ~18k rows), while `/gene_based_results_by_phenotype/{resource}/{trait}` serves the same unfiltered per-trait files this table is loaded from. Data files are in `exome_results/` on GCS.
+The tabix API is filtered differently by default: `/gene_based/{gene}` reads a combined mlog10p_burden > 4 file for GeneBASS and BRaVa (every trait of one gene unfiltered is ~17k rows for GeneBASS), and reads their combined unfiltered files instead when called with `min_mlog10p`, while `/gene_based_results_by_phenotype/{resource}/{trait}` serves the same unfiltered per-trait files this table is loaded from. Data files are in `exome_results/` on GCS.
 
 | Column | Type | Required | Description |
 |--------|------|----------|-------------|
@@ -350,6 +350,8 @@ Atlas of accessible/active chromatin regions labeled by cell type, tissue and co
 | target_gene | STRING | No | Linked target gene symbol (enhancer/cCRE-to-gene link), when available |
 | target_gene_id | STRING | No | Linked target gene Ensembl id, when available |
 | version | STRING | No | Dataset version/build stamp |
+| cell_type_name | STRING | No | Readable name of `cell_type` where it is a cluster number or an abbreviation; NULL where the munge's label table has no row for it |
+| cell_type_context | STRING | No | Tissue the cell type was sampled from (e.g. adult brain, fetal heart); NULL wherever `cell_type_name` is |
 
 ### variant_effect
 
@@ -375,6 +377,8 @@ In-silico *predicted* effects of variants on chromatin accessibility from deep-l
 | quantile_rank | FLOAT64 | No | Quantile rank of the score within the model's distribution |
 | is_significant | BOOL | No | Whether the predicted effect passes the model's significance threshold |
 | version | STRING | No | Dataset version/build stamp |
+| cell_type_name | STRING | No | Readable name of `cell_type` where it is a cluster number or an abbreviation; NULL where the munge's label table has no row for it |
+| cell_type_context | STRING | No | Tissue the cell type was sampled from (e.g. adult brain, fetal heart); NULL wherever `cell_type_name` is |
 
 ### mpra
 

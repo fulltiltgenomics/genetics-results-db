@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS `genetics_results.open_chromatin`
   uberon_id STRING OPTIONS(description="UBERON tissue identifier, when available"),
   target_gene STRING OPTIONS(description="Linked target gene symbol (enhancer/cCRE-to-gene link), when available"),
   target_gene_id STRING OPTIONS(description="Linked target gene Ensembl id, when available"),
-  version STRING OPTIONS(description="Dataset version/build stamp")
+  version STRING OPTIONS(description="Dataset version/build stamp"),
+  cell_type_name STRING OPTIONS(description="Readable name of cell_type where it is a cluster number or an abbreviation; NULL where the label table has no row for it"),
+  cell_type_context STRING OPTIONS(description="Tissue the cell type was sampled from (e.g. adult brain, fetal heart); NULL wherever cell_type_name is")
 )
 PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 23, 1))
 CLUSTER BY dataset, tissue, cell_type

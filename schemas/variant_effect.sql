@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS `genetics_results.variant_effect`
   predicted_direction STRING OPTIONS(description="Predicted direction of effect (e.g. gain, loss), when available"),
   quantile_rank FLOAT64 OPTIONS(description="Quantile rank of the score within the model's distribution"),
   is_significant BOOL OPTIONS(description="Whether the predicted effect passes the model's significance threshold"),
-  version STRING OPTIONS(description="Dataset version/build stamp")
+  version STRING OPTIONS(description="Dataset version/build stamp"),
+  cell_type_name STRING OPTIONS(description="Readable name of cell_type where it is a cluster number or an abbreviation; NULL where the label table has no row for it"),
+  cell_type_context STRING OPTIONS(description="Tissue the cell type was sampled from (e.g. adult brain, fetal heart); NULL wherever cell_type_name is")
 )
 PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 23, 1))
 CLUSTER BY dataset, tissue, model

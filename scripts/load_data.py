@@ -216,7 +216,7 @@ SCHEMAS = {
     # column order must match TSV file exactly (canonical open_chromatin layout:
     # chrom, start, end, peak_id, dataset, cell_type, tissue, life_stage, condition,
     # assay, score, score_type, n_cells, cell_ontology_id, uberon_id, target_gene,
-    # target_gene_id, version). The source chrom is a numeric string (X=23,Y=24,
+    # target_gene_id, version, cell_type_name, cell_type_context). The source chrom is a numeric string (X=23,Y=24,
     # M=26); it is loaded to the INT64 `chr` column via CHR_STRING_TABLES staging.
     "open_chromatin": [
         bigquery.SchemaField("chr", "INT64", mode="REQUIRED"),
@@ -237,11 +237,13 @@ SCHEMAS = {
         bigquery.SchemaField("target_gene", "STRING"),
         bigquery.SchemaField("target_gene_id", "STRING"),
         bigquery.SchemaField("version", "STRING"),
+        bigquery.SchemaField("cell_type_name", "STRING"),
+        bigquery.SchemaField("cell_type_context", "STRING"),
     ],
     # column order must match TSV file exactly (canonical variant_effect layout:
     # chrom, pos, ref, alt, variant, rsid, dataset, model, cell_type, tissue,
     # life_stage, score, score_type, mlog10p, predicted_direction, quantile_rank,
-    # is_significant, version). The source chrom is a numeric string (X=23,Y=24,
+    # is_significant, version, cell_type_name, cell_type_context). The source chrom is a numeric string (X=23,Y=24,
     # M=26); it is loaded to the INT64 `chr` column via CHR_STRING_TABLES staging.
     "variant_effect": [
         bigquery.SchemaField("chr", "INT64", mode="REQUIRED"),
@@ -262,6 +264,8 @@ SCHEMAS = {
         bigquery.SchemaField("quantile_rank", "FLOAT64"),
         bigquery.SchemaField("is_significant", "BOOL"),
         bigquery.SchemaField("version", "STRING"),
+        bigquery.SchemaField("cell_type_name", "STRING"),
+        bigquery.SchemaField("cell_type_context", "STRING"),
     ],
     # column order must match TSV file exactly (canonical mpra LONG layout:
     # chrom, pos, variant, ref, alt, cohort, cell_line, emVar, active, log2Skew,
@@ -1198,6 +1202,9 @@ HEADER_ALIASES = {
     "cellxgene_measured_genes": {"chr": "chrom"},
     # the header line carries tabix's `#` meta character
     "missense_residue": {"chr": "#chrom"},
+    # start/end are renamed on the way in because `end` is a reserved word
+    "open_chromatin": {"chr": "#chrom", "peak_start": "start", "peak_end": "end"},
+    "variant_effect": {"chr": "#chrom"},
 }
 
 

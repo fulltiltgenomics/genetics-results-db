@@ -1,6 +1,6 @@
 #!/bin/bash
 # Load open-chromatin atlas data from GCS into BigQuery (Product A).
-# The canonical/tabix TSVs already carry the 18-column layout including the
+# The canonical/tabix TSVs already carry the table's columns including the
 # `dataset` column, so no --const-column injection is needed. The numeric
 # `chrom` string is converted to INT64 `chr` by load_data.py (CHR_STRING_TABLES).
 
@@ -17,7 +17,11 @@ GCS_PREFIX="$(resolve_gcs_prefix unset-or-empty "")"
 ts "Loading open-chromatin data into ${PROJECT_ID}.${DATASET_ID}"
 
 # Each entry: "<dataset-id>|<resource>". The GCS layout is per-resource/per-dataset:
-# gs://<bucket>/<prefix>open_chromatin/<resource>/<dataset-id>.tsv.gz
+# gs://<bucket>/<prefix>open_chromatin/<resource>/<layout>/<dataset-id>.tsv.gz
+# <layout> names the column layout the munge wrote (genetics-results-munge
+# peak_utils.LAYOUT): v2 added cell_type_name and cell_type_context. The files
+# are read by column position, so this script and the schema move with it.
+LAYOUT="v2"
 OPEN_CHROMATIN_FILES=(
   "marderstein_open_chromatin|marderstein"
   "li_brain_open_chromatin|li_brain_atac"
@@ -33,7 +37,7 @@ first_open_chromatin=true
 for entry in "${OPEN_CHROMATIN_FILES[@]}"; do
   dataset_id="${entry%%|*}"
   resource="${entry#*|}"
-  gcs_uri="gs://${GCS_BUCKET}/${GCS_PREFIX}open_chromatin/${resource}/${dataset_id}.tsv.gz"
+  gcs_uri="gs://${GCS_BUCKET}/${GCS_PREFIX}open_chromatin/${resource}/${LAYOUT}/${dataset_id}.tsv.gz"
   if ! gsutil -q stat "${gcs_uri}" 2>/dev/null; then
     ts "ERROR: ${gcs_uri} not found"
     exit 1
