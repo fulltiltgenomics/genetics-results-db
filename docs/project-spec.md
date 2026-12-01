@@ -266,7 +266,7 @@ The count-based exome family: studies whose release carries per-gene and per-var
 - `exome_gene_bayes_results` — one row per (dataset, trait, gene_id): `bayes_factor`, `fdr`, `qc_flagged`. **Rank on `fdr`**: the Bayesian FDR is the running mean of (1 - PPA) down the BF-ranked list, so it is not a function of `bayes_factor` alone. The four `qc_flagged` genes are kept, flagged.
 - `exome_variant_counts` — one row per (dataset, variant, variant_class), no CNVs: ASC2 gives 20 "other splice" variants a second row, so the variant alone is not a key. ASC2: every variant in the release, chrX and chrY included, with the six source count columns under their source names plus consequence, class, MPC and AlphaMissense annotations. SCHEMA2 and BipEx2: every variant of the source file that has a gene, with the source's `in_analysis` flag as a column and case and control allele counts **and allele numbers** (`an_case`, `an_ctrl`); SCHEMA2 also has a de novo count, BipEx2 has none and no transcript. SCHEMA1 (the 2021 SCHEMA release, lifted from GRCh37): the variants of its analysis set that have a consequence, with the columns of SCHEMA2 less the transcript and AlphaMissense; its per-variant statistics are not loaded. A column a source does not carry is NULL for it, which is why only the columns both carry are NOT NULL; the per-dataset column coverage is stated in `schemas/exome_variant_counts.sql`.
 
-Column lists: `schemas/exome_gene_counts.sql`, `schemas/exome_gene_bayes_results.sql`, `schemas/exome_variant_counts.sql`; the loader's `SCHEMAS` entries in `scripts/load_data.py` must match the column order `genetics-results-munge/scripts/munge_asc.py` and `munge_exome_variant_counts.py` write, and the null marker is `NA`. All three are partitioned by `chr` and clustered on `dataset, gene, trait` like the burden tables. `scripts/load_asc.sh` deletes `dataset = 'ASC2'` from each and appends, so it is idempotent and independent of the Genebass truncate; it must run before `load_phenotypes.sh` on a profile where the `asc_gene_based` / `asc_exome` registry entries are not listed in `ABSENT_FROM_RESULTS`. `scripts/load_exome_variant_counts.sh <SCHEMA2|BipEx2>` does the same for that dataset's rows in `exome_variant_counts` alone.
+Column lists: `schemas/exome_gene_counts.sql`, `schemas/exome_gene_bayes_results.sql`, `schemas/exome_variant_counts.sql`; the loader's `SCHEMAS` entries in `scripts/load_data.py` must match the column order `genetics-results-munge/scripts/munge_asc.py` and `munge_exome_variant_counts.py` write, and the null marker is `NA`. All three are partitioned by `chr` and clustered on `dataset, gene, trait` like the burden tables. `scripts/load_asc.sh` deletes `dataset = 'ASC2'` from each and appends, so it is idempotent and independent of the Genebass truncate; it must run before `load_phenotypes.sh` on a profile where the `asc_gene_based` / `asc_exome` registry entries are not listed in `ABSENT_FROM_RESULTS`. `scripts/load_exome_variant_counts.sh <SCHEMA1|SCHEMA2|BipEx2>` does the same for that dataset's rows in `exome_variant_counts` alone.
 
 ### asm_qtl
 
@@ -298,7 +298,7 @@ Allele-specific methylation QTL results from deCODE (Stefansson et al. 2024), fr
 
 ### gene_annotations
 
-Whole-universe gene reference table: one row per HGNC gene, covering the full gene universe (not filtered to results). Built from the HGNC complete-set joined to GENCODE v49 GRCh38 coordinates, with full-lineage HGNC gene-group arrays. Coordinates use GRCh38 with chromosome X encoded as 23 (Y as 24, M as 25), matching the integer chromosome convention of the other views.
+Whole-universe gene reference table: one row per HGNC gene, covering the full gene universe (not filtered to results). Built from the HGNC complete-set joined to GENCODE v49 GRCh38 coordinates, with full-lineage HGNC gene-group arrays. Coordinates use GRCh38 with chromosome X encoded as 23 (Y as 24, M/MT as 26), matching the integer chromosome convention of the other views.
 
 This table is a `query_bigquery` surface only. Its primary purpose is enabling cis/trans QTL filtering, where gene coordinates are JOINed against `colocalization_v` (or `credible_sets_v`) inside BigQuery — a join that cannot be done through the specialized API tools — and any-group enumeration via the gene-group arrays. The mcp-server specialized tools (e.g. `get_gene_group_members`, `normalize_gene_symbols`) do NOT read this table; they call the genetics-results-api. The table is fed from the same HGNC source as that API, so the two stay consistent.
 
@@ -688,7 +688,7 @@ a variant to the residue it changes. Columns, partitioning and clustering:
 
 ### BigQuery Configuration
 
-- **Partitioning**: a table is partitioned by chromosome (`PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 23, 1))`, with a higher upper bound where a table's chromosome encoding goes past 23 — `gnomad_variant_annotation`, `missense_residue` and the partitioned `cellxgene_*` tables; each DDL states its own) exactly when a chromosome filter can eliminate work — i.e. its rows span chromosomes *and* it is accessed positionally. Everything else is unpartitioned: the small reference/link/metadata tables, whose access is gene- or key-keyed and a full scan of which is cheap, and `hla_associations`, whose every row is chr 6 so a chromosome partition would hold the whole table. **Do not read the membership of either set out of this paragraph** — it has already gone stale once by omitting `hla_associations`. Re-derive it: `grep -L 'PARTITION BY' schemas/*.sql | grep -v _v.sql` lists the unpartitioned base tables.
+- **Partitioning**: a table is partitioned by chromosome (`PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 23, 1))`, with a higher upper bound where a table's chromosome encoding goes past 23 — `gnomad_variant_annotation`, `gnomad_mpc`, `missense_residue` and the partitioned `cellxgene_*` tables; each DDL states its own) exactly when a chromosome filter can eliminate work — i.e. its rows span chromosomes *and* it is accessed positionally. Everything else is unpartitioned: the small reference/link/metadata tables, whose access is gene- or key-keyed and a full scan of which is cheap, and `hla_associations`, whose every row is chr 6 so a chromosome partition would hold the whole table. **Do not read the membership of either set out of this paragraph** — it has already gone stale once by omitting `hla_associations`. Re-derive it: `grep -L 'PARTITION BY' schemas/*.sql | grep -v _v.sql` lists the unpartitioned base tables.
 - **Clustering**: Tables clustered by frequently filtered columns (dataset, data_type, most_severe; `symbol` first for the gene-keyed tables). `credible_sets` is the exception and the model to copy for high-traffic tables: it clusters on `data_type, resource, variant, pos`, the columns callers are actually told to filter by, which required storing `resource` and `variant` instead of deriving them in the view — clustering cannot use a view-derived expression. Clustering and partitioning cannot be changed in place; see [credible-sets-clustering-swap.md](credible-sets-clustering-swap.md) for the rebuild pattern and why `setup_bigquery.sh` cannot do it.
 
 ### API Service
@@ -937,17 +937,15 @@ the production one. A local stack started without it queries
 setting of their own, they reach BigQuery only through this API, so the single variable
 switches the entire chain.
 
-It does **not** follow that no other service mentions a dataset name. Grepping the sibling
-repos: `genetics-results-api` and `genetics-results-browser` contain no BigQuery dataset
-name (their `dataset_id` fields are registry keys from `datasets.yaml`, a different thing),
-but `genetics-mcp-server` hardcodes `genetics_results.<view>` throughout — in the typed
-tools' generated SQL (`tools/executor.py`), in the `run_sql` tool description, and in the
-schema docs it ships. Those queries reach BigQuery through this API, so pointing it at
-`genetics_dev` does not redirect them: `authorize_query` builds `_ALLOWED_TABLE_IDS` from
-`DATASET_ID`, the dry run resolves `genetics_results.<view>` against the default project,
-and the request is rejected **403** as referencing tables outside the exposed set. It fails
-closed — an MCP client cannot reach production through a dev-pointed API — but MCP custom
-SQL and typed tools do not work against `genetics_dev` without changing the MCP server.
+Grepping the sibling repos: `genetics-results-api` and `genetics-results-browser` contain
+no BigQuery dataset name (their `dataset_id` fields are registry keys from `datasets.yaml`,
+a different thing), and `genetics-mcp-server` emits bare `<view>_v` names and tells the
+model never to qualify them, so its queries resolve through the job's `default_dataset` and
+follow whichever dataset `DATASET_ID` names. A caller that does qualify a name explicitly
+(`genetics_results.<view>`) against a dev-pointed API is still rejected **403**:
+`_ALLOWED_TABLE_IDS` is built from `DATASET_ID`, so the qualified production table is
+outside the exposed set. That fails closed — a client cannot reach production through a
+dev-pointed API.
 
 | | |
 |---|---|
@@ -1097,6 +1095,7 @@ genetics-results-db/
 │   ├── bench_credible_sets_layout.py # A/B the credible_sets clustering layouts against logged query shapes (needs BigQuery)
 │   ├── lint-staged.sh             # Pre-commit lint gate (blocks), see "Lint gate"
 │   ├── check-doc-drift.sh         # Pre-commit doc-drift warning (never blocks)
+│   ├── doc-drift-lib.sh           # check-doc-drift.sh's mechanism; vendored, see "Lint gate"
 │   └── install-git-hooks.sh       # Wires core.hooksPath to the tracked hooks; run once per clone
 ├── configs/
 │   └── datasets.yaml          # Shared dataset/resource config — generated, gitignored;
@@ -1140,9 +1139,11 @@ genetics-results-db/
 │   ├── credible-sets-clustering-swap.md  # credible_sets clustering swap runbook
 │   └── project-spec.md        # This document
 ├── pyproject.toml             # Python project metadata and dependencies
+├── uv.lock                    # Locked dependency versions for `uv sync`
 ├── Dockerfile                 # Container image (built & deployed by genetics-results-suite via k8s)
 ├── .dockerignore              # Keeps local secrets and caches out of the build context
 ├── README.md                  # Usage documentation
+├── LICENSE                    # MIT
 └── .gitignore
 ```
 

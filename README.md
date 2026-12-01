@@ -74,7 +74,7 @@ uv pip install -r pyproject.toml
 ```
 
 To run `tests/` as well, install the dev extra and run pytest from the repo root. The extra is
-pytest, httpx (which starlette's `TestClient` needs) and **pytest-randomly**, which shuffles the
+pytest, httpx (which starlette's `TestClient` needs), the pinned `ruff` the lint gate uses, and **pytest-randomly**, which shuffles the
 test order on every run and prints the seed — so two runs of the same tree legitimately execute
 in different orders. Reproduce a run with `-p randomly --randomly-seed=<seed>`, or pin a fixed
 order with `-p no:randomly` when bisecting:
@@ -202,6 +202,11 @@ curl -X POST http://localhost:8080/query \
 | `CORS_ORIGINS` | http://localhost:3000,http://127.0.0.1:3000 | Comma-separated browser origins allowed by CORS |
 | `DATASETS_CONFIG_PATH` | ./configs/datasets.yaml | Shared dataset/table metadata the API serves in `/schema` |
 | `INTERNAL_API_SECRET` | (unset) | Shared secret required as `Authorization: Bearer` on every endpoint except `/health` |
+| `CONFIG_PROFILE` | (unset) | Deployment profile (a top-level `profiles:` key of `datasets.yaml`); a view whose `tables` entry carries `profiles: [...]` is exposed only on the listed profiles, and on none while this is unset |
+| `LOG_SOURCE` | genetics_db_api_prod | Environment label stamped into `endpoint_access` log lines |
+| `SANDBOX_TOKEN_SIGNING_KEY` | (unset) | HS256 key sandbox execution tokens are verified against; unset rejects every sandbox token. At least 32 bytes, or startup fails |
+| `SANDBOX_ENABLED` | (unset) | Startup check only: when true, the process exits unless both `INTERNAL_API_SECRET` and `SANDBOX_TOKEN_SIGNING_KEY` are set. It does not gate token acceptance |
+| `SANDBOX_MAX_REQUESTS_PER_EXECUTION`, `SANDBOX_MAX_CONCURRENT_REQUESTS`, `SANDBOX_MAX_CONCURRENT_REQUESTS_TOTAL`, `SANDBOX_MAX_TRACKED_EXECUTIONS` | 1000, 4, 8, 4096 | Per-execution request and concurrency limits applied to sandbox-token callers only; see `docs/project-spec.md` |
 
 ## Tables
 
@@ -234,7 +239,7 @@ the `_v` name; the base-to-view aliasing applies only to `/schema` and
 - **rcnv_window_associations** — the same study's genome-wide sliding-window DEL/DUP association statistics, lifted to GRCh38 with the published GRCh37 interval kept (108 (phenotype, cnv_type) groups, 17,114-257,726 rows each, over 259,795 windows)
 - **phenotypes** — trait metadata behind the results tables' phenotype codes, keyed by `(dataset, trait_original)`
 - **datasets** — dataset registry: what each results-view `dataset` value is, its resource, version and credible-set caveats
-- **cellxgene_\*** — CELLxGENE single-cell expression by cell type (daly only): a cross-dataset summary, per-dataset rows, and the release's datasets, groups and measured genes; keys are release-local, so the tables are only ever replaced together. Their views have no `exposed: true` entry in the canonical `datasets.yaml` `tables` block, so `/query`, `/schema` and `/tables/{name}/sample` do not serve them
+- **cellxgene_\*** — CELLxGENE single-cell expression by cell type (daly only): a cross-dataset summary, per-dataset rows, and the release's datasets, groups and measured genes; keys are release-local, so the tables are only ever replaced together. Their views are exposed only on the profiles their `tables` entries list (`profiles: [daly, finngen]` in the canonical `datasets.yaml`), so they are served only when `CONFIG_PROFILE` names one of those
 - **missense_residue** — possible missense variants mapped to the protein residue they change, one row per (variant, UniProt accession); the release it was loaded from is in `release`
 
 ## License

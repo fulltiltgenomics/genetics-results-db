@@ -89,6 +89,7 @@ and `dataset_cross_check` decisions) and
    - `api/` - FastAPI application code
    - `schemas/` - BigQuery table definitions (SQL)
    - `scripts/` - Setup and deployment scripts
+   - `tests/` - pytest suite
    - `docs/` - Project documentation
 2. Code should be self-descriptive
    - Only add comments for tricky or complex parts of the code (explaining WHY something is done)
