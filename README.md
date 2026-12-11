@@ -225,7 +225,7 @@ the `_v` name; the base-to-view aliasing applies only to `/schema` and
 - **mpra** — measured cis-regulatory allelic activity from a reporter assay (Siraj et al.)
 - **variant_annotation** — FinnGen R14 per-variant functional annotations and allele frequencies
 - **gnomad_mpc**, **gnomad_missense_constraint_regions** — gnomAD v4.1.1 MPC scores for every possible missense SNV per transcript, and the per-transcript missense constraint regions with observed and expected counts
-- **gnomad_variant_annotation** — gnomAD per-variant frequencies by genetic ancestry group and VEP annotation (per-gene consequences as a typed array)
+- **gnomad_variant_annotation** — gnomAD per-variant frequencies by genetic ancestry group, VEP annotation (per-gene consequences as a typed array) and SpliceAI/Pangolin splice predictor scores
 - **peak_to_gene** — Open4Gene peak-to-gene links, joining peak-keyed caQTL results to genes
 - **hla_associations** — classical HLA allele associations (FinnGen R14; keyed by allele, not by variant)
 - **dosage_sensitivity** — gene-level pHaplo/pTriplo dosage-sensitivity scores (Collins et al. 2022 rare-CNV map)

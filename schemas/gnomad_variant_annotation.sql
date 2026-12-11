@@ -59,11 +59,13 @@ CREATE TABLE IF NOT EXISTS `genetics_results.gnomad_variant_annotation`
     canonical INT64 OPTIONS(description="1 when the annotation is on the gene's canonical transcript, else NULL"),
     biotype STRING OPTIONS(description="Gene biotype (e.g. protein_coding, lncRNA)")
   >> OPTIONS(description="Per-gene VEP annotations in the source file's order; empty when the variant has none"),
+  spliceai_ds_max FLOAT64 OPTIONS(description="SpliceAI maximum delta score (0-1) as gnomAD publishes it: the largest of acceptor gain, acceptor loss, donor gain and donor loss over every gene, masked scores. A model prediction; NULL when gnomAD has no score for the variant"),
+  pangolin_largest_ds FLOAT64 OPTIONS(description="Pangolin delta score of largest magnitude over splice gain, splice loss and every gene, sign kept (-1 to 1): positive is predicted splice gain, negative splice loss. A model prediction; NULL when gnomAD has no score for the variant"),
   genome_or_exome STRING NOT NULL OPTIONS(description="Source of the row's statistics: g (genomes) or e (exomes)")
 )
 PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 26, 1))
 CLUSTER BY pos
 OPTIONS(
-  description="gnomAD genomes+exomes per-variant frequencies and VEP annotation, one row per variant",
+  description="gnomAD genomes+exomes per-variant frequencies, VEP annotation and splice predictor scores, one row per variant",
   labels=[("domain", "genetics"), ("data_type", "variant_annotation")]
 );

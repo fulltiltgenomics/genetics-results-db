@@ -576,7 +576,7 @@ The gnomAD v4.1.1 regional missense constraint release, GRCh38: `gnomad_mpc` has
 
 ### gnomad_variant_annotation
 
-gnomAD genomes+exomes sites, one row per variant: frequencies overall and per genetic ancestry group, site filters, rsIDs and VEP consequences. `most_severe` and `gene_most_severe` are the consequence on a canonical transcript (protein-coding genes first) and that transcript's gene, by symbol or else Ensembl gene id; they are not VEP's most severe consequence over every transcript, which the `consequences` array still lets a query recompute. It is loaded from the same bgzip+tabix file the genetics-results-api serves, and is a separate table from `variant_annotation` so that table's unfiltered queries stay FinnGen-sized.
+gnomAD genomes+exomes sites, one row per variant: frequencies overall and per genetic ancestry group, site filters, rsIDs, VEP consequences and gnomAD's two splice predictor summaries (`spliceai_ds_max`, `pangolin_largest_ds`; NULL where gnomAD has no score, which is most variants outside genes). `most_severe` and `gene_most_severe` are the consequence on a canonical transcript (protein-coding genes first) and that transcript's gene, by symbol or else Ensembl gene id; they are not VEP's most severe consequence over every transcript, which the `consequences` array still lets a query recompute. It is loaded from the same bgzip+tabix file the genetics-results-api serves, and is a separate table from `variant_annotation` so that table's unfiltered queries stay FinnGen-sized.
 
 Column list, partitioning and the reasoning behind both: `schemas/gnomad_variant_annotation.sql`. What a caller needs to know:
 
@@ -1053,7 +1053,7 @@ genetics-results-db/
 │   ├── gnomad_mpc_v.sql               # View with variant and constant resource='gnomad'
 │   ├── gnomad_missense_constraint_regions.sql   # gnomAD v4.1.1 per-transcript missense constraint regions
 │   ├── gnomad_missense_constraint_regions_v.sql # View with constant resource='gnomad'
-│   ├── gnomad_variant_annotation.sql  # gnomAD per-variant frequencies and VEP annotation (stored variant column, consequences as ARRAY<STRUCT>)
+│   ├── gnomad_variant_annotation.sql  # gnomAD per-variant frequencies, VEP annotation and splice predictor scores (stored variant column, consequences as ARRAY<STRUCT>)
 │   ├── gnomad_variant_annotation_v.sql # View with constant resource='gnomad'
 │   ├── cellxgene_{summary,expression,measured_genes,datasets,groups}.sql    # CELLxGENE release tables (replaced together, see "cellxgene_*")
 │   ├── cellxgene_{summary,expression,measured_genes,datasets,groups}_v.sql  # One view each

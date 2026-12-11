@@ -375,6 +375,8 @@ SCHEMAS = {
                 bigquery.SchemaField("biotype", "STRING"),
             ),
         ),
+        bigquery.SchemaField("spliceai_ds_max", "FLOAT64"),
+        bigquery.SchemaField("pangolin_largest_ds", "FLOAT64"),
         bigquery.SchemaField("genome_or_exome", "STRING", mode="REQUIRED"),
     ],
     # column order must match TSV file exactly (the Open4Gene results the tabix API
