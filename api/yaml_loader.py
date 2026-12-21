@@ -41,11 +41,12 @@ def load_resource_metadata(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """
     resources = config.get("resources", {})
     # resources no results view can be filtered on are kept out of the agent-facing metadata:
-    # those with rows in no view, and cellxgene, whose views carry no `resource` column (and
-    # which a profile without that data must not be told about).
+    # those with rows in no view, and cellxgene and encode, whose views carry no `resource`
+    # column. This metadata is not profile-filtered, so a resource whose views are
+    # profile-gated must be here too, or a profile without that data is told about it.
     # pgc is deliberately NOT here: credible_sets_v carries PGC rows under it
     _API_ONLY_RESOURCES = {
-        "gtex", "hpa", "gencc", "monarch", "cellxgene",
+        "gtex", "hpa", "gencc", "monarch", "cellxgene", "encode",
     }
 
     result: dict[str, dict[str, Any]] = {}

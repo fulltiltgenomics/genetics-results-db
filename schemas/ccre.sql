@@ -24,13 +24,13 @@ CREATE TABLE IF NOT EXISTS `genetics_results.ccre`
   n_active_biosamples INT64 NOT NULL OPTIONS(description="Number of entries in activity"),
   activity ARRAY<STRUCT<
     biosample_id INT64 NOT NULL OPTIONS(description="encode_biosamples_v.biosample_id (a layer 'cCRE' row)"),
-    class STRING NOT NULL OPTIONS(description="Class in this biosample. Full-classification biosamples use the registry classes; partial-data biosamples use CA-only, High-H3K27ac, High-H3K4me3, High-CTCF or a comma-joined combination of the High-* labels")
+    class STRING NOT NULL OPTIONS(description="Class in this biosample. Full-classification biosamples use the registry classes with CA-only in place of CA, never TF and never a High-* label; partial-data biosamples use whichever of those classes their assays allow plus High-H3K27ac, High-H3K4me3, High-CTCF and comma-joined High-* combinations. No biosample uses bare CA or TF")
   >> OPTIONS(description="Biosamples where the element is other than Unclassified / Low-DNase; empty when there are none"),
   n_tfs INT64 NOT NULL OPTIONS(description="Number of entries in tfs"),
   tfs ARRAY<STRUCT<
     tf STRING NOT NULL OPTIONS(description="Transcription factor (ChIP-seq target) whose representative peak overlaps the element"),
-    n_biosamples_bound INT64 NOT NULL OPTIONS(description="Biosamples in which the factor's peak is called"),
-    n_biosamples_tested INT64 NOT NULL OPTIONS(description="Biosamples in which the factor was assayed")
+    n_biosamples_bound INT64 NOT NULL OPTIONS(description="Distinct biosample term names in which the factor's peak is called (donors of one term count once)"),
+    n_biosamples_tested INT64 NOT NULL OPTIONS(description="Distinct biosample term names in which the factor was assayed; constant per factor")
   >> OPTIONS(description="Transcription factors bound at the element (ENCODE TF ChIP-seq representative peaks); empty when there are none")
 )
 PARTITION BY RANGE_BUCKET(chr, GENERATE_ARRAY(1, 25, 1))

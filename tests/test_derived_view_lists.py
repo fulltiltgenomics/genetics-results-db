@@ -24,6 +24,7 @@ from live_dataset_scope import excluded_views  # noqa: E402
 from api.yaml_loader import (  # noqa: E402
     load_dataset_cross_check_exclusions,
     load_resource_derivation,
+    load_resource_metadata,
 )
 
 DATASETS_YAML = os.path.join(os.path.dirname(__file__), "..", "configs", "datasets.yaml")
@@ -51,6 +52,8 @@ LINTED_VIEWS = {
 MATERIALIZED_VIEWS = {"credible_sets_v"}
 
 CROSS_CHECK_EXCLUDED = {
+    "ccre_gene_links_v",
+    "ccre_v",
     "cellxgene_datasets_v",
     "cellxgene_expression_v",
     "cellxgene_groups_v",
@@ -59,12 +62,14 @@ CROSS_CHECK_EXCLUDED = {
     "datasets_v",
     "decode_pqtl_signals_v",
     "dosage_sensitivity_v",
+    "encode_biosamples_v",
     "gene_annotations_v",
     "gnomad_missense_constraint_regions_v",
     "gnomad_mpc_v",
     "gnomad_variant_annotation_v",
     "missense_residue_v",
     "phenotypes_v",
+    "tf_motif_sites_v",
     "variant_annotation_v",
 }
 
@@ -133,3 +138,12 @@ def test_an_empty_cross_check_block_fails():
         with pytest.raises(ValueError, match="excluded_reason"):
             load_dataset_cross_check_exclusions(
                 {"tables": {"future_v": {"dataset_cross_check": block}}})
+
+
+def test_resource_metadata_withholds_resources_whose_views_have_no_resource_column():
+    """The metadata is served to every profile, so listing a resource whose views are gated to
+    one profile tells the others about data they do not have. rcnv and gnomad stay: their views
+    carry a constant `resource` and are on every profile."""
+    metadata = load_resource_metadata(_config())
+    assert not {"cellxgene", "encode"} & set(metadata)
+    assert {"rcnv", "gnomad"} <= set(metadata)

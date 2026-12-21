@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS `genetics_results.encode_biosamples`
   biosample_term STRING NOT NULL OPTIONS(description="ENCODE biosample term name (e.g. K562, thoracic aorta)"),
   ontology_id STRING OPTIONS(description="Biosample ontology term (UBERON, CL or EFO)"),
   classification STRING OPTIONS(description="ENCODE biosample classification (tissue, primary cell, cell line, in vitro differentiated cells, organoid)"),
-  organ STRING OPTIONS(description="ENCODE organ slims, comma-separated"),
+  organ STRING OPTIONS(description="ENCODE organ slims, semicolon-separated"),
   life_stage STRING OPTIONS(description="Donor life stage (e.g. adult, embryonic, child)"),
   donor_accession STRING OPTIONS(description="ENCODE donor accession (ENCDO...)"),
   model STRING OPTIONS(description="rE2G model: extended or DNase-only; NULL for cCRE"),
