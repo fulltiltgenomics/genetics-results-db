@@ -80,6 +80,9 @@ BigQuery Dataset
   │   └── one <table>_v view each (see "cellxgene_*" below)
   ├── missense_residue (partitioned by chr, clustered by pos)
   │   └── missense_residue_v (view: pass-through)
+  ├── ccre (partitioned by chr, clustered by ccre_start), ccre_gene_links (partitioned by chr, clustered by symbol, ccre_start)
+  ├── tf_motif_sites (partitioned by chr, clustered by site_start), encode_biosamples (unpartitioned, clustered by biosample_id)
+  │   └── one pass-through <table>_v view each (see "ENCODE regulatory layer" below)
   ├── phenotypes (unpartitioned metadata table, clustered by dataset, trait_original)
   │   └── phenotypes_v (view: pass-through — resource is already a registry column)
   └── datasets (unpartitioned metadata table, clustered by dataset, resource)
@@ -666,6 +669,23 @@ The loader is run by the pipeline's driver, inside the cellxgene image (which co
 publishing and before the pointer flips — not by hand. It uses Python clients only, because that
 image has neither `gcloud` nor `bq`.
 
+### ENCODE regulatory layer (ccre, ccre_gene_links, encode_biosamples, tf_motif_sites)
+
+ENCODE cCRE registry V4 elements with per-biosample activity and TF binding, ENCODE-rE2G
+enhancer-gene links per (cCRE, gene), the biosamples behind both, and JASPAR 2026 motif sites
+inside ChIP-seq peaks of the same factor (daly only). Columns and their meaning:
+`schemas/{ccre,ccre_gene_links,encode_biosamples,tf_motif_sites}.sql`; coordinates keep the
+source BED's 0-based half-open convention.
+
+- **Replaced as a set.** `biosample_id` is release-local, so `scripts/load_encode.sh <dataset>
+  <release_uri>` stages every file listed in the release's `manifest.json`, checks each table's
+  staged row count against it, and replaces all four tables in one transaction
+  (`load_data.py --transaction`). The dataset is a required argument with no default.
+- **Mixed formats in one transaction.** `ccre` and `ccre_gene_links` carry
+  `ARRAY<STRUCT>` columns and are loaded from NDJSON (`JSON_SCHEMAS`), which BigQuery maps by
+  name and types element by element, so they skip the header check; the other two are TSV
+  with an empty field as NULL, header-checked like every other transactional load.
+
 ### missense_residue (variant-to-residue map)
 
 The BigQuery mirror of the protein structure release's `variants.tsv.gz` (the
@@ -1057,6 +1077,8 @@ genetics-results-db/
 │   ├── gnomad_variant_annotation_v.sql # View with constant resource='gnomad'
 │   ├── cellxgene_{summary,expression,measured_genes,datasets,groups}.sql    # CELLxGENE release tables (replaced together, see "cellxgene_*")
 │   ├── cellxgene_{summary,expression,measured_genes,datasets,groups}_v.sql  # One view each
+│   ├── {ccre,ccre_gene_links,encode_biosamples,tf_motif_sites}.sql    # ENCODE regulatory tables (replaced together, see "ENCODE regulatory layer")
+│   ├── {ccre,ccre_gene_links,encode_biosamples,tf_motif_sites}_v.sql  # Pass-through view each
 │   ├── missense_residue.sql           # Variant-to-residue map of the protein structure release (stored variant and release columns)
 │   ├── missense_residue_v.sql         # Pass-through view
 │   ├── phenotypes.sql                 # Trait metadata keyed by (dataset, trait_original)
@@ -1091,6 +1113,7 @@ genetics-results-db/
 │   ├── load_gnomad_missense_constraint.sh # Load gnomAD v4.1.1 MPC and missense constraint regions (WRITE_TRUNCATE) + create tables and views
 │   ├── load_gnomad_variant_annotation.sh # Shard the served gnomAD sites file by chromosome, upload, and load (one chromosome replaced per load; rerunnable)
 │   ├── load_cellxgene.sh          # Replace every cellxgene_* table with one CELLxGENE release, in one transaction (run by the munge driver)
+│   ├── load_encode.sh             # Replace ccre, ccre_gene_links, encode_biosamples and tf_motif_sites with one ENCODE release, in one transaction (dataset required, no default)
 │   ├── load_missense_residue.sh   # Replace missense_residue with one protein structure release's variant-to-residue map, in one transaction (no default dataset)
 │   ├── load_gene_annotations.sh   # Build + load gene_annotations table (WRITE_TRUNCATE) + create gene_annotations_v view
 │   ├── build_gene_annotations.py  # Build gene_annotations NDJSON from HGNC + GENCODE sources

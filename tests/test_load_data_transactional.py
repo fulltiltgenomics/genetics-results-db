@@ -168,7 +168,6 @@ def test_missing_target_stops_before_anything_is_staged():
         ([], "distinct"),
         (_loads() + _loads()[:1], "distinct"),
         (_loads(t1={"const_columns": {"nope": "x"}}), "not in schema"),
-        (_loads(t0={"table_type": "gene_annotations"}), "cannot be loaded in a transaction"),
         (_loads(t0={"table_type": "gnomad_variant_annotation"}), "cannot be loaded in a transaction"),
     ],
 )
@@ -177,6 +176,44 @@ def test_refused_specs_touch_nothing(loads, match):
     with pytest.raises(ValueError, match=match):
         _txn(client, loads)
     assert _staged(client) == [] and _queries(client) == []
+
+
+ENCODE_ROWS = {"ccre": 2348854, "ccre_gene_links": 8500000, "encode_biosamples": 3100,
+               "tf_motif_sites": 40000000}
+
+
+def test_encode_release_stages_ndjson_by_name_and_tsv_by_checked_header():
+    """The array tables are NDJSON, which has no header and maps fields by name, so only the
+    TSV files' headers are read; each table is staged in the format its file is in."""
+    client = MagicMock()
+    client.load_table_from_uri.side_effect = lambda uri, table, job_config=None: _FakeLoadJob(
+        next(n for t, n in ENCODE_ROWS.items() if f".{t}__staging_" in str(table))
+    )
+    client.query.side_effect = lambda sql, job_config=None: _FakeQueryJob(sql)
+    ext = {"ccre": "json.gz", "ccre_gene_links": "json.gz"}
+    loads = [
+        {"table_id": f"p.d.{t}", "table_type": t, "gcs_uri": f"gs://b/r/{t}.{ext.get(t, 'tsv.gz')}",
+         "expect_rows": n}
+        for t, n in ENCODE_ROWS.items()
+    ]
+    read = []
+
+    def headers(uri):
+        read.append(uri)
+        t = uri.rsplit("/", 1)[1].split(".")[0]
+        return [f.name for f in load_data.SCHEMAS[t]]
+
+    assert load_data.load_tables_transactional(client, loads, read_header=headers) == {
+        f"p.d.{t}": n for t, n in ENCODE_ROWS.items()}
+    assert read == ["gs://b/r/encode_biosamples.tsv.gz", "gs://b/r/tf_motif_sites.tsv.gz"]
+    formats = {
+        call.args[1].table_id.split("__staging_")[0]: call.kwargs["job_config"].source_format
+        for call in client.load_table_from_uri.call_args_list
+    }
+    assert formats == {"ccre": "NEWLINE_DELIMITED_JSON", "ccre_gene_links": "NEWLINE_DELIMITED_JSON",
+                       "encode_biosamples": "CSV", "tf_motif_sites": "CSV"}
+    (script,) = [q for q in _queries(client) if "BEGIN TRANSACTION" in q]
+    assert all(f"DELETE FROM `p.d.{t}`" in script for t in ENCODE_ROWS)
 
 
 def test_cellxgene_files_keep_the_empty_null_marker():

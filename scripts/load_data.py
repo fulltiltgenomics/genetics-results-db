@@ -754,6 +754,91 @@ SCHEMAS = {
         bigquery.SchemaField("mu_snp", "FLOAT64"),
         bigquery.SchemaField("release", "STRING", mode="REQUIRED"),
     ],
+    # ENCODE regulatory layer, replaced together by scripts/load_encode.sh because
+    # biosample_id is release-local. ccre and ccre_gene_links are NDJSON (JSON_SCHEMAS), which
+    # names its fields, so top-level order does not matter for the load; the other two are
+    # positional TSV. Nested struct field order does matter: the transaction's INSERT ... SELECT
+    # matches STRUCT fields by position, so an order that differs from schemas/<table>.sql loads
+    # values swapped with no error. tests/test_encode_struct_order.py guards that.
+    # The REQUIRED struct leaves are what refuses a missing key: the JSON loader already
+    # refuses an unknown key or a wrongly typed value.
+    "ccre": [
+        bigquery.SchemaField("chr", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_start", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_end", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_id", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("class", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("n_active_biosamples", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField(
+            "activity",
+            "RECORD",
+            mode="REPEATED",
+            fields=(
+                bigquery.SchemaField("biosample_id", "INT64", mode="REQUIRED"),
+                bigquery.SchemaField("class", "STRING", mode="REQUIRED"),
+            ),
+        ),
+        bigquery.SchemaField("n_tfs", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField(
+            "tfs",
+            "RECORD",
+            mode="REPEATED",
+            fields=(
+                bigquery.SchemaField("tf", "STRING", mode="REQUIRED"),
+                bigquery.SchemaField("n_biosamples_bound", "INT64", mode="REQUIRED"),
+                bigquery.SchemaField("n_biosamples_tested", "INT64", mode="REQUIRED"),
+            ),
+        ),
+    ],
+    "ccre_gene_links": [
+        bigquery.SchemaField("chr", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_start", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_end", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_id", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("symbol", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("ensembl_gene_id", "STRING"),
+        bigquery.SchemaField("gene_tss", "INT64"),
+        bigquery.SchemaField("distance_to_tss", "INT64"),
+        bigquery.SchemaField("is_self_promoter", "BOOL", mode="REQUIRED"),
+        bigquery.SchemaField("is_nearest_gene", "BOOL"),
+        bigquery.SchemaField("n_biosamples", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("max_score", "FLOAT64", mode="REQUIRED"),
+        bigquery.SchemaField(
+            "biosamples",
+            "RECORD",
+            mode="REPEATED",
+            fields=(
+                bigquery.SchemaField("biosample_id", "INT64", mode="REQUIRED"),
+                bigquery.SchemaField("score", "FLOAT64", mode="REQUIRED"),
+                bigquery.SchemaField("abc_score", "FLOAT64"),
+            ),
+        ),
+    ],
+    "encode_biosamples": [
+        bigquery.SchemaField("biosample_id", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("layer", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("annotation_accession", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("file_accession", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("biosample_term", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("ontology_id", "STRING"),
+        bigquery.SchemaField("classification", "STRING"),
+        bigquery.SchemaField("organ", "STRING"),
+        bigquery.SchemaField("life_stage", "STRING"),
+        bigquery.SchemaField("donor_accession", "STRING"),
+        bigquery.SchemaField("model", "STRING"),
+        bigquery.SchemaField("classification_completeness", "STRING"),
+        bigquery.SchemaField("description", "STRING"),
+    ],
+    "tf_motif_sites": [
+        bigquery.SchemaField("chr", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("site_start", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("site_end", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("strand", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("tf", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("motif_id", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("score", "INT64", mode="REQUIRED"),
+        bigquery.SchemaField("ccre_id", "STRING"),
+    ],
 }
 
 # tables whose source writes NULL as an empty field rather than NA. A custom null marker
@@ -765,12 +850,17 @@ EMPTY_NULL_TABLES = {
     "cellxgene_datasets",
     "cellxgene_measured_genes",
     "missense_residue",
+    "encode_biosamples",
+    "tf_motif_sites",
 }
 
 # tables loaded from NEWLINE_DELIMITED_JSON instead of CSV/TSV (required for
 # REPEATED/ARRAY columns, which the CSV loader cannot populate, and for the nullable
-# INT64/DATE columns of the metadata tables, which CSV would coerce)
-JSON_SCHEMAS = {"gene_annotations", "phenotypes", "datasets"}
+# INT64/DATE columns of the metadata tables, which CSV would coerce). Whole-file JSON
+# rather than a JSON string column (JSON_ARRAY_COLUMNS) where the arrays are large: BigQuery's
+# JSON load types and checks every element itself, so no projection or reproduce-check query
+# has to read them again.
+JSON_SCHEMAS = {"gene_annotations", "phenotypes", "datasets", "ccre", "ccre_gene_links"}
 
 # tables whose source TSV encodes the `chr` column as a string but whose BigQuery
 # column is INT64. The same file is served to the tabix API, whose seqnames are now
@@ -1237,9 +1327,10 @@ def load_tables_transactional(client: bigquery.Client, loads: list[dict], skip_l
     half-loaded release or one table from the old release joined to another from the new.
 
     Each load is {"table_id", "table_type", "gcs_uri" (one URI or a list of shards),
-    "expect_rows"?, "const_columns"?}. Before anything is staged, every file's header row must
-    equal the staged columns in order: the load itself maps columns by position, so a swapped
-    or extra column would otherwise load silently. Then every file is staged, and a staging
+    "expect_rows"?, "const_columns"?}. Before anything is staged, every TSV file's header row
+    must equal the staged columns in order: the load itself maps columns by position, so a
+    swapped or extra column would otherwise load silently. A JSON_SCHEMAS table's file is
+    NDJSON, mapped by name, and an unknown key fails its load job instead. Then every file is staged, and a staging
     failure or a row count other than `expect_rows` stops the run with no target touched.
     Last, one multi-statement transaction DELETEs each target and INSERTs its staged rows; it
     re-counts each target before COMMIT, and any error rolls the whole transaction back.
@@ -1254,8 +1345,8 @@ def load_tables_transactional(client: bigquery.Client, loads: list[dict], skip_l
         t = ld["table_type"]
         if t not in SCHEMAS:
             raise ValueError(f"Unknown table type: {t}. Must be one of {list(SCHEMAS.keys())}")
-        if t in JSON_SCHEMAS or t in JSON_ARRAY_COLUMNS:
-            # their refusals and JSON staging are wired into load_table only
+        if t in JSON_ARRAY_COLUMNS:
+            # their reproduce-check refusal is wired into load_table only
             raise ValueError(f"table '{t}' cannot be loaded in a transaction")
         unknown = sorted(set(ld.get("const_columns") or {}) - {f.name for f in SCHEMAS[t]})
         if unknown:
@@ -1271,7 +1362,7 @@ def load_tables_transactional(client: bigquery.Client, loads: list[dict], skip_l
             ) from None
 
     if skip_leading_rows == 1:
-        for ld in loads:
+        for ld in (ld for ld in loads if ld["table_type"] not in JSON_SCHEMAS):
             t = ld["table_type"]
             aliases = HEADER_ALIASES.get(t, {})
             want = [aliases.get(f.name, f.name) for f in _staging_schema(t, ld.get("const_columns") or {})]
@@ -1300,7 +1391,14 @@ def load_tables_transactional(client: bigquery.Client, loads: list[dict], skip_l
             staging.expires = expires
             client.create_table(staging)
             staged.append(staging.reference)
-            config = _csv_load_config(t, schema, skip_leading_rows, WriteDisposition.WRITE_APPEND)
+            if t in JSON_SCHEMAS:
+                config = LoadJobConfig(
+                    schema=schema,
+                    source_format=SourceFormat.NEWLINE_DELIMITED_JSON,
+                    write_disposition=WriteDisposition.WRITE_APPEND,
+                )
+            else:
+                config = _csv_load_config(t, schema, skip_leading_rows, WriteDisposition.WRITE_APPEND)
             print(f"Loading {len(ld['gcs_uri'])} file(s) from {ld['gcs_uri'][0]} into staging {staging.table_id}...")
             job = run(client.load_table_from_uri(ld["gcs_uri"], staging.reference, job_config=config))
             ld["staged_rows"] = job.output_rows

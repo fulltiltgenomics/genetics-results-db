@@ -59,8 +59,15 @@ CELLXGENE_VIEWS = {
     "cellxgene_summary_v",
 }
 
+ENCODE_VIEWS = {
+    "ccre_gene_links_v",
+    "ccre_v",
+    "encode_biosamples_v",
+    "tf_motif_sites_v",
+}
+
 GATED_VIEWS = {
-    "daly": CELLXGENE_VIEWS | {"missense_residue_v"},
+    "daly": CELLXGENE_VIEWS | ENCODE_VIEWS | {"missense_residue_v"},
     "finngen": CELLXGENE_VIEWS | {"missense_residue_v"},
 }
 
