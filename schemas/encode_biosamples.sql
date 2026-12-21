@@ -1,10 +1,11 @@
 -- One row per ENCODE annotation set per layer: the biosamples behind ccre.activity (layer
--- 'cCRE') and ccre_gene_links.biosamples (layer 'rE2G'). biosample_id is release-local and
--- unique over the whole table, so a join from either array needs no layer filter; it is why
--- the four ENCODE tables are only ever replaced together (scripts/load_encode.sh).
+-- 'cCRE') and ccre_gene_links.biosamples (layer 'rE2G'). biosample_id is stable across
+-- releases and unique over the whole table, so a join from either array needs no layer filter.
+-- A newer release can hold ids an older table lacks, which is why the four ENCODE tables are
+-- only ever replaced together (scripts/load_encode.sh).
 CREATE TABLE IF NOT EXISTS `genetics_results.encode_biosamples`
 (
-  biosample_id INT64 NOT NULL OPTIONS(description="Release-local key; joins ccre_v.activity.biosample_id and ccre_gene_links_v.biosamples.biosample_id"),
+  biosample_id INT64 NOT NULL OPTIONS(description="Stable key for an annotation set, never reused or renumbered between releases; joins ccre_v.activity.biosample_id and ccre_gene_links_v.biosamples.biosample_id"),
   layer STRING NOT NULL OPTIONS(description="Annotation layer: rE2G or cCRE"),
   annotation_accession STRING NOT NULL OPTIONS(description="ENCODE annotation set accession (ENCSR...)"),
   file_accession STRING NOT NULL OPTIONS(description="ENCODE file accession the rows were read from (ENCFF...)"),

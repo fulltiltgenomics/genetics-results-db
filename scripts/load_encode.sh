@@ -7,9 +7,10 @@
 # omission; name the production dataset explicitly to load it.
 #
 # ccre, ccre_gene_links, encode_biosamples and tf_motif_sites are replaced in ONE transaction
-# (load_data.py --transaction): biosample_id is release-local, so a reader joining
-# ccre.activity or ccre_gene_links.biosamples from one release to encode_biosamples from
-# another would get wrong biosamples, not an error. Each table's staged row count must equal
+# (load_data.py --transaction): biosample_id is stable across releases but a newer
+# release can hold ids an older encode_biosamples lacks, so a reader joining ccre.activity or
+# ccre_gene_links.biosamples from one release to encode_biosamples from another would silently
+# lose those biosamples. Each table's staged row count must equal
 # the manifest's, or nothing is touched.
 #
 # The release root holds manifest.json:

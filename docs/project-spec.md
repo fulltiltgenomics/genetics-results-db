@@ -677,10 +677,16 @@ inside ChIP-seq peaks of the same factor (daly only). Columns and their meaning:
 `schemas/{ccre,ccre_gene_links,encode_biosamples,tf_motif_sites}.sql`; coordinates keep the
 source BED's 0-based half-open convention.
 
-- **Replaced as a set.** `biosample_id` is release-local, so `scripts/load_encode.sh <dataset>
+- **Replaced as a set.** `biosample_id` joins the two array columns to `encode_biosamples`, and
+  a release's arrays name ids only that release's `encode_biosamples` is guaranteed to hold. The
+  ids come from genetics-results-munge's append-only ledger (`scripts/encode/build_manifest.py`),
+  so an id is never reused for another annotation set, but a newer release can add ids an older
+  `encode_biosamples` lacks. So `scripts/load_encode.sh <dataset>
   <release_uri>` stages every file listed in the release's `manifest.json`, checks each table's
   staged row count against it, and replaces all four tables in one transaction
-  (`load_data.py --transaction`). The dataset is a required argument with no default.
+  (`load_data.py --transaction`). The dataset is a required argument with no default. The
+  release itself, and the input contract the files follow, are produced by genetics-results-munge
+  (`README.md`, "ENCODE regulatory hub release").
 - **Mixed formats in one transaction.** `ccre` and `ccre_gene_links` carry
   `ARRAY<STRUCT>` columns and are loaded from NDJSON (`JSON_SCHEMAS`), which BigQuery maps by
   name and types element by element, so they skip the header check; the other two are TSV
@@ -796,6 +802,13 @@ Example:
   }
 }
 ```
+
+Beside `tables`, the response carries `resources`: label, description and aliases of the
+`datasets.yaml` resources an agent can filter a view on. Unlike `tables` it is **not
+profile-filtered** — every profile gets the same block — so a resource whose views carry no
+`resource` column, or whose views are profile-gated, is withheld from it by name in
+`api/yaml_loader.load_resource_metadata` (`_API_ONLY_RESOURCES`). A new profile-gated resource
+has to be added there, or a profile without that data is told it exists.
 
 Values are computed by querying `SELECT DISTINCT` on each view and cached in-process for one hour; a background thread fills the cache at startup so the first `/schema` after a pod start does not pay the scans (40 queries, 86 s measured with BigQuery's result cache cold), and a lock makes concurrent cold callers scan each view once. New datasets show up automatically after the cache expires. The handlers that call BigQuery are plain `def` so Starlette runs them in its threadpool: as `async def` a slow `/schema` or `/query` blocked the event loop, and with it `/health` and every other request. Whatever the column's BigQuery type, the values (and the parent keys of `allowed_values_by_<col>`) are always rendered as strings in BigQuery's own spelling — a BOOL column enumerates as `["false", "true"]` — so a consumer reads every list the same way, though the column's own type still says whether a value belongs quoted in SQL.
 

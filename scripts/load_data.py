@@ -755,8 +755,8 @@ SCHEMAS = {
         bigquery.SchemaField("release", "STRING", mode="REQUIRED"),
     ],
     # ENCODE regulatory layer, replaced together by scripts/load_encode.sh because
-    # biosample_id is release-local. ccre and ccre_gene_links are NDJSON (JSON_SCHEMAS), which
-    # names its fields, so top-level order does not matter for the load; the other two are
+    # a newer release can hold biosample_ids an older encode_biosamples lacks. ccre and
+    # ccre_gene_links are NDJSON (JSON_SCHEMAS), which names its fields, so top-level order does not matter for the load; the other two are
     # positional TSV. Nested struct field order does matter: the transaction's INSERT ... SELECT
     # matches STRUCT fields by position, so an order that differs from schemas/<table>.sql loads
     # values swapped with no error. tests/test_encode_struct_order.py guards that.

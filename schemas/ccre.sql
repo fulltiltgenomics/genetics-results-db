@@ -13,7 +13,8 @@
 --
 -- Loaded from newline-delimited JSON (JSON_SCHEMAS in scripts/load_data.py), the arrays as JSON
 -- arrays of objects whose keys are the struct fields; scripts/load_encode.sh replaces this table
--- together with the other three ENCODE tables, because the biosample ids are release-local.
+-- together with the other three ENCODE tables, because a newer release can hold biosample ids
+-- an older encode_biosamples lacks.
 CREATE TABLE IF NOT EXISTS `genetics_results.ccre`
 (
   chr INT64 NOT NULL OPTIONS(description="Chromosome (INT64; X=23, Y=24)"),
