@@ -30,7 +30,15 @@ class _Row:
 
 class _Result:
     total_rows = 1
-    schema = [type("F", (), {"name": n})() for n in ("lead", "tags", "dec", "day")]
+    schema = [
+        type("F", (), {"name": name, "field_type": kind, "mode": mode})()
+        for name, kind, mode in (
+            ("lead", "RECORD", "NULLABLE"),
+            ("tags", "STRING", "REPEATED"),
+            ("dec", "NUMERIC", "NULLABLE"),
+            ("day", "DATE", "NULLABLE"),
+        )
+    ]
 
     def __iter__(self):
         return iter([_Row()])
@@ -66,6 +74,7 @@ def test_struct_and_array_columns_stay_nested(main, monkeypatch):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["columns"] == ["lead", "tags", "dec", "day"]
+    assert body["column_types"] == ["RECORD", "ARRAY<STRING>", "NUMERIC", "DATE"]
     assert body["rows"] == [[LEAD, TAGS, "1.5", "2026-09-09"]]
 
 
