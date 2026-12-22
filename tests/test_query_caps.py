@@ -41,7 +41,10 @@ class _Row:
 class _Result:
     def __init__(self, total_rows):
         self.total_rows = total_rows
-        self.schema = [type("F", (), {"name": "n"})(), type("F", (), {"name": "s"})()]
+        self.schema = [
+            type("F", (), {"name": name, "field_type": kind, "mode": "NULLABLE"})()
+            for name, kind in (("n", "INTEGER"), ("s", "STRING"))
+        ]
 
     def __iter__(self):
         return (_Row(i) for i in range(self.total_rows))

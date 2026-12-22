@@ -43,7 +43,7 @@ class _Row:
 
 class _Result:
     total_rows = 1
-    schema = [type("F", (), {"name": "n"})()]
+    schema = [type("F", (), {"name": "n", "field_type": "INTEGER", "mode": "NULLABLE"})()]
 
     def __iter__(self):
         return iter([_Row()])

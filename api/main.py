@@ -772,6 +772,10 @@ class QueryResponse(BaseModel):
     # caller could not tell whether raising `max_rows` would help. Additive: no existing field
     # changed name or meaning, because chat-backend and mcp-server both parse this response.
     max_rows_applied: int
+    # BigQuery's type per column, parallel to `columns`, ARRAY<...> around a REPEATED one.
+    # JSON rows cannot carry the type of a column that is all NULL or of a result with no
+    # rows, and a client building a typed frame needs it for exactly those. Empty on a dry run.
+    column_types: list[str] = []
 
 
 class TableInfo(BaseModel):
@@ -1169,6 +1173,10 @@ def execute_query(request: QueryRequest, http_request: Request):
         results = query_job.result()
         rows = []
         columns = [field.name for field in results.schema]
+        column_types = [
+            f"ARRAY<{field.field_type}>" if field.mode == "REPEATED" else field.field_type
+            for field in results.schema
+        ]
 
         for i, row in enumerate(results):
             if i >= max_rows:
@@ -1198,6 +1206,7 @@ def execute_query(request: QueryRequest, http_request: Request):
             bytes_processed=bytes_processed,
             truncated=total_rows > max_rows,
             max_rows_applied=max_rows,
+            column_types=column_types,
         )
 
     except BadRequest as e:

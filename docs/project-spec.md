@@ -738,9 +738,16 @@ Every query is authorized before it runs (see Security → Query authorization).
   "total_rows": 100,
   "bytes_processed": 1048576,
   "truncated": false,
-  "max_rows_applied": 1000
+  "max_rows_applied": 1000,
+  "column_types": ["STRING", "FLOAT"]
 }
 ```
+
+`column_types` is BigQuery's type per column, parallel to `columns`, with `ARRAY<...>`
+around a REPEATED one; empty on a dry run. JSON rows cannot carry the type of a column that
+is NULL in every row or of a result with no rows, and mcp-server's SDK needs it for exactly
+those: it would otherwise hand a script an untyped column that fails a boolean filter or a
+join on a result that merely found nothing.
 
 Cell values are JSON scalars; a STRUCT column comes back as a nested object and an ARRAY as
 an array (`_serialize_value` recurses), so `ARRAY_AGG(STRUCT(...))[OFFSET(0)]` reaches the
