@@ -68,7 +68,7 @@ ENCODE_VIEWS = {
 
 GATED_VIEWS = {
     "daly": CELLXGENE_VIEWS | ENCODE_VIEWS | {"missense_residue_v"},
-    "finngen": CELLXGENE_VIEWS | {"missense_residue_v"},
+    "finngen": CELLXGENE_VIEWS | ENCODE_VIEWS | {"missense_residue_v"},
 }
 
 DATASETS_YAML = os.path.join(os.path.dirname(__file__), "..", "configs", "datasets.yaml")
