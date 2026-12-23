@@ -3,7 +3,7 @@
 --
 -- `activity` keeps only the biosamples where the element is something other than Unclassified
 -- or Low-DNase: every per-biosample file carries every element, so loading them whole would be
--- 1,678 copies of this table, nearly all of it inactive. An element absent from `activity` for
+-- one copy of this table per biosample, nearly all of it inactive. An element absent from `activity` for
 -- a biosample that encode_biosamples_v lists under layer 'cCRE' is therefore Unclassified or
 -- Low-DNase there, not unmeasured.
 --

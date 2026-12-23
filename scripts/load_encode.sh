@@ -66,9 +66,18 @@ r = AuthorizedSession(creds).get(
 r.raise_for_status()
 m = r.json()
 files, rows = m.get("files", {}), m.get("rows", {})
-missing = [t for t in TABLES if not files.get(t) or not isinstance(rows.get(t), int)]
+
+
+def relative(f):
+    # a file must resolve under the release root: no absolute path, no other bucket, no `..`
+    return isinstance(f, str) and f and not f.startswith("/") and "://" not in f and ".." not in f.split("/")
+
+
+# type(), not isinstance(): a JSON `true` is a bool, and bool is an int subclass
+missing = [t for t in TABLES if not isinstance(files.get(t), list) or not files[t]
+           or not all(relative(f) for f in files[t]) or type(rows.get(t)) is not int]
 if missing:
-    sys.exit(f"{uri}/manifest.json lists no files or row count for {missing}")
+    sys.exit(f"{uri}/manifest.json lists no valid files or row count for {missing}")
 json.dump([{"table": t, "gcs_uri": [f"{uri}/{f}" for f in files[t]], "expect_rows": rows[t]}
            for t in TABLES], sys.stdout, indent=1)
 PYEOF
