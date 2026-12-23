@@ -62,7 +62,7 @@ The loaders run the Python helpers through the interpreter `scripts/lib/common.s
 
 [scripts/load_cellxgene.sh](scripts/load_cellxgene.sh) replaces every `cellxgene_*` table with one CELLxGENE release in a single transaction (`load_data.py --transaction SPEC.json`: every file is staged and counted against the release manifest first, so a failure changes nothing); the munge pipeline's driver runs it before flipping the release pointer
 
-[scripts/load_encode.sh](scripts/load_encode.sh) replaces `ccre`, `ccre_gene_links`, `encode_biosamples` and `tf_motif_sites` with one ENCODE release in a single transaction, staged and counted against the release's `manifest.json` first; the BigQuery dataset is a required first argument with no default
+[scripts/load_encode.sh](scripts/load_encode.sh) replaces `ccre`, `ccre_gene_links`, `encode_biosamples` and `tf_motif_sites` with one ENCODE release in a single transaction, staged and counted against the release's `manifest.json` first; the BigQuery dataset is a required first argument with no default. It loads into existing tables and creates neither them nor the views: on a dataset that lacks them, apply the ENCODE files under `schemas/` first (`scripts/setup_bigquery.sh` does, but rebuilds every view in the dataset)
 
 [scripts/load_missense_residue.sh](scripts/load_missense_residue.sh) replaces `missense_residue` with the variant-to-residue map of one protein structure release, read in place from the file the API serves (takes a release URI or the `releases/CURRENT` pointer; the dataset is `--dataset` only, with no default and no `DATASET_ID` fallback; staged and counted against the release manifest first, then replaced in one transaction)
 

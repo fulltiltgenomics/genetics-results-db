@@ -684,7 +684,9 @@ source BED's 0-based half-open convention.
   `encode_biosamples` lacks. So `scripts/load_encode.sh <dataset>
   <release_uri>` stages every file listed in the release's `manifest.json`, checks each table's
   staged row count against it, and replaces all four tables in one transaction
-  (`load_data.py --transaction`). The dataset is a required argument with no default. The
+  (`load_data.py --transaction`). The dataset is a required argument with no default. It loads into
+  existing tables: on a dataset without them, apply the ENCODE files under `schemas/` first
+  (`scripts/setup_bigquery.sh` does, but rebuilds every view in the dataset). The
   release itself, and the input contract the files follow, are produced by genetics-results-munge
   (`README.md`, "ENCODE regulatory hub release").
 - **Mixed formats in one transaction.** `ccre` and `ccre_gene_links` carry
