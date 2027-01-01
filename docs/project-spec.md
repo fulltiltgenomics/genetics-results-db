@@ -673,7 +673,7 @@ image has neither `gcloud` nor `bq`.
 
 ENCODE cCRE registry V4 elements with per-biosample activity and TF binding, ENCODE-rE2G
 enhancer-gene links per (cCRE, gene), the biosamples behind both, and JASPAR 2026 motif sites
-inside ChIP-seq peaks of the same factor (daly only). Columns and their meaning:
+inside ChIP-seq peaks of the same factor (daly and finngen). Columns and their meaning:
 `schemas/{ccre,ccre_gene_links,encode_biosamples,tf_motif_sites}.sql`; coordinates keep the
 source BED's 0-based half-open convention.
 
@@ -819,6 +819,10 @@ profile-filtered** — every profile gets the same block — so a resource whose
 `api/yaml_loader.load_resource_metadata` (`_API_ONLY_RESOURCES`). A new profile-gated resource
 has to be added there, or a profile without that data is told it exists.
 
+It also carries `warnings`: one `{view, error}` entry per view whose schema could not be read,
+which is left out of `tables` rather than failing the response. Only when no view could be
+read at all does `/schema` answer 503, with the same list in its detail.
+
 Values are computed by querying `SELECT DISTINCT` on each view and cached in-process for one hour; a background thread fills the cache at startup so the first `/schema` after a pod start does not pay the scans (40 queries, 86 s measured with BigQuery's result cache cold), and a lock makes concurrent cold callers scan each view once. New datasets show up automatically after the cache expires. The handlers that call BigQuery are plain `def` so Starlette runs them in its threadpool: as `async def` a slow `/schema` or `/query` blocked the event loop, and with it `/health` and every other request. Whatever the column's BigQuery type, the values (and the parent keys of `allowed_values_by_<col>`) are always rendered as strings in BigQuery's own spelling — a BOOL column enumerates as `["false", "true"]` — so a consumer reads every list the same way, though the column's own type still says whether a value belongs quoted in SQL.
 
 ### Logging
@@ -833,7 +837,7 @@ Structured JSON logging to stdout, compatible with GCP Cloud Logging. Each endpo
 - `http_method`
 - `principal`: which credential authorized the call — `internal` (the shared secret), `sandbox` (a validated execution token), or `unauthenticated` (the fail-open branch, `INTERNAL_API_SECRET` unset)
 - `duration_ms`: request duration in milliseconds
-- Endpoint-specific fields: `sql`, `dry_run`, `total_rows`, `rows_returned`, `bytes_processed`, `estimated_cost_usd` (for `/query`); `table`, `tables_returned` (for `/schema`); `table`, `rows_returned` (for `/sample`)
+- Endpoint-specific fields: `sql`, `dry_run`, `total_rows`, `rows_returned`, `bytes_processed`, `estimated_cost_usd` (for `/query`); `table`, `tables_returned`, and `warnings` as a count (for `/schema`); `table`, `rows_returned` (for `/sample`)
 
 **No `user_email`, deliberately.** db-api sits behind results-api and the internal secret rather
 than in front of users, so its caller is a *service*, not a person; `principal` names the
@@ -1167,6 +1171,7 @@ genetics-results-db/
 │   ├── test_build_phenotypes.py        # phenotypes/datasets NDJSON build unit tests
 │   ├── test_categorical_value_rendering.py # /schema categorical values rendered as strings whatever their type
 │   ├── test_derived_view_lists.py      # view lists derived from datasets.yaml (lint scope, cross-check exclusions), pinned by name
+│   ├── test_encode_struct_order.py     # nested STRUCT field order in load_data.SCHEMAS vs the ARRAY<STRUCT<...>> in the ENCODE DDL
 │   ├── test_endpoint_access_log.py     # endpoint_access attribution rows
 │   ├── test_exposed_views.py           # pins the exposed view set / /query allow-list by name
 │   ├── test_handlers_do_not_block_loop.py # BigQuery handlers stay plain `def` (threadpool, not the event loop)
@@ -1314,13 +1319,13 @@ genetics-results-db/
     ```bash
     ./scripts/load_open_chromatin.sh
     ```
-    Reads `gs://<bucket>/<prefix>open_chromatin/<resource>/<dataset-id>.tsv.gz`. The canonical TSVs already carry `dataset`, and the chrom string is converted to INT64 on load.
+    Reads `gs://<bucket>/<prefix>open_chromatin/<resource>/v2/<dataset-id>.tsv.gz`, where `v2` is the column layout the munge wrote (`LAYOUT` in the script; v2 is the one carrying `cell_type_name` and `cell_type_context`). The files are read by column position, so the layout, the schema and the loader's column list move together. The canonical TSVs already carry `dataset`, and the chrom string is converted to INT64 on load.
 
 11. **Load predicted variant effects** (marderstein chrombpnet + flare):
     ```bash
     ./scripts/load_variant_effect.sh
     ```
-    Reads `gs://<bucket>/<prefix>variant_effect/<resource>/<dataset-id>.tsv.gz`, same layout and conventions as the open-chromatin load.
+    Reads `gs://<bucket>/<prefix>variant_effect/<resource>/v2/<dataset-id>.tsv.gz`, same layout and conventions as the open-chromatin load.
 
 12. **Load MPRA results** (single LONG file, `WRITE_TRUNCATE`):
     ```bash
